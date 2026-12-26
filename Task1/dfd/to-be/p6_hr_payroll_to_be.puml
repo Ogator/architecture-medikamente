@@ -1,0 +1,80 @@
+@startuml
+!theme plain
+hide stereotype
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam nodesep 40
+skinparam ranksep 55
+left to right direction
+
+skinparam rectangle<<boundary>> {
+  BackgroundColor Transparent
+  BorderColor #888888
+  BorderStyle dashed
+}
+skinparam rectangle<<process>> {
+  RoundCorner 20
+  BackgroundColor #E3F0FC
+  BorderColor #2368A8
+}
+skinparam database<<datastore>> {
+  BackgroundColor #FFF5D6
+  BorderColor #9A7B00
+  FontColor #472F00
+}
+skinparam rectangle<<control>> {
+  BackgroundColor #EAF6EA
+  BorderColor #2E7D32
+  BorderStyle dotted
+  RoundCorner 10
+  FontColor #1B4D1E
+}
+skinparam arrowColor #333333
+
+title DFD P6 «Кадровый учёт и начисление заработной платы» — TO-BE
+
+actor "Сотрудник\n(медик / АХО)" as Employee
+rectangle "МЕДИКАМЕНТЕ · защищённый контур" as Zone <<boundary>> {
+  actor "Бухгалтер" as Bookkeeper
+  rectangle "P6.1\nПриём кадровых документов\nчерез ЛК сотрудника" as P61 <<process>>
+  rectangle "P6.2\nВедение кадрового учёта\nв HR-системе" as P62 <<process>>
+  rectangle "P6.3\nРасчёт и начисление\nзарплаты" as P63 <<process>>
+  rectangle "P6.4\nЗащищённая отчётность\nв госорганы (API/СМЭВ)" as P64 <<process>>
+  database "D6. 1С:Бухгалтерия предприятия\n(файловый режим, ограниченный доступ,\nшифр. том)" as D6 <<datastore>>
+  database "D9. Кадровое хранилище\n(S3/MinIO: SSE-KMS, теги PII.EMPLOYEE)" as D9 <<datastore>>
+  rectangle "IAM / Keycloak\nMFA, RBAC (только бухгалтерия)" as IAM <<control>>
+  rectangle "Vault / KMS\nключи AES-256" as KMS <<control>>
+  rectangle "DLP\nпочта, USB, печать" as DLP <<control>>
+  rectangle "SIEM\nаудит доступа, алерты" as SIEM <<control>>
+  rectangle "ЭЦП / шифрованный канал\n(ГОСТ TLS)" as Crypto <<control>>
+}
+rectangle "Налоговые органы\n(ФНС, СФР)" as Tax <<process>>
+rectangle "Банк (зарплатный проект)" as Bank <<process>>
+
+Employee --> P61 : [TLS 1.3] паспорт, ИНН,\nСНИЛС, реквизиты (загружено\nчерез защищённый ЛК)
+Bookkeeper --> P61 : [MFA, RBAC] проверка
+P61 --> D9 : [SSE-KMS] сканы документов\n[PII.EMPLOYEE, PII.DOC]
+P61 --> P62 : сведения о сотруднике
+P62 --> D6 : [шифрованный том + RBAC]\nФИО, паспортные данные, ИНН,\nСНИЛС, должность, оклад
+P63 --> D6 : расчёт зарплаты, НДФЛ,\nвзносов
+P63 --> Bank : [ГОСТ TLS, ЭЦП] платёжные\nпоручения (минимум данных)
+P64 --> Tax : [ГОСТ TLS, ЭЦП] отчётность\nв защищённом виде
+D9 --> P62 : чтение по роли
+Bookkeeper ..> DLP : контроль выгрузки
+D9 ..> SIEM : аудит доступа
+D6 ..> SIEM : аудит операций
+KMS ..> D9 : ключи
+KMS ..> D6 : ключи
+
+legend bottom
+  |= Обозначение |
+  | Голубой скруглённый блок | Процесс обработки данных |
+  | Жёлтый цилиндр | Хранилище данных |
+  | Фигура-человек | Внешняя сущность |
+  | Зелёный пунктирный блок | Средство защиты / контроля |
+  | Пунктирная рамка | Граница доверия |
+  | Стрелка с подписью | Поток данных: «[мера защиты] операция: состав данных» |
+endlegend
+@enduml

@@ -1,0 +1,64 @@
+@startuml
+!theme plain
+hide stereotype
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam nodesep 40
+skinparam ranksep 55
+left to right direction
+
+skinparam rectangle<<boundary>> {
+  BackgroundColor Transparent
+  BorderColor #888888
+  BorderStyle dashed
+}
+skinparam rectangle<<process>> {
+  RoundCorner 20
+  BackgroundColor #E3F0FC
+  BorderColor #2368A8
+}
+skinparam database<<datastore>> {
+  BackgroundColor #FFF5D6
+  BorderColor #9A7B00
+  FontColor #472F00
+}
+skinparam arrowColor #333333
+
+title DFD P3 «Приём пациента и ведение медицинской карты» — AS-IS
+
+actor "Пациент" as Patient
+rectangle "МЕДИКАМЕНТЕ · ЛВС офиса\nFileServer (Windows Server 2022)" as Zone <<boundary>> {
+  actor "Специалист-медик" as Doctor
+  rectangle "P3.1\nПриём пациента,\nосмотр" as P31 <<process>>
+  rectangle "P3.2\nВедение медицинской карты:\nзаключения, назначения" as P32 <<process>>
+  rectangle "P3.3\nСохранение файлов\n(сканы, PDF, JPG)" as P33 <<process>>
+  rectangle "P3.4\nПередача данных\nв лабораторию" as P34 <<process>>
+  database "D1. Журнал записей к специалисту\n(Excel: Journal-Doctor-FIO)" as D1 <<datastore>>
+  database "D2. Список пациентов\n(Excel: Patients)" as D2 <<datastore>>
+  database "D3. Файлы пациента\n(JPG/PDF: Pacient1-FIO-BD)" as D3 <<datastore>>
+  database "D8. Exchange Mail Server" as D8 <<datastore>>
+}
+
+Patient --> P31 : жалобы, анамнез,\nсведения о здоровье
+Doctor --> P31 : проведение осмотра
+P31 --> D1 : чтение записи на приём\n[ФИО, дата, время]
+P31 --> P32 : результаты осмотра,\nдиагноз, назначения
+P32 --> D3 : запись: заключения,\nназначения, медкарта [JPG/PDF]
+P32 --> P33 : документы
+P33 --> D3 : сохранение сканов,\nснимков, анализов
+P32 --> D2 : обновление сведений\nо пациенте
+P32 --> P34 : заявка на анализы\n(ФИО, дата рождения, вид анализа)
+P34 --> D8 : письмо в лабораторию:\nнаправление с ПДн и\nсведениями о здоровье
+D8 --> Patient : уведомление о\nрезультатах / приёме
+
+legend bottom
+  |= Обозначение |
+  | Голубой скруглённый блок | Процесс обработки данных |
+  | Жёлтый цилиндр | Хранилище данных |
+  | Фигура-человек | Внешняя сущность |
+  | Пунктирная рамка | Граница доверия (ЛВС офиса) |
+  | Стрелка с подписью | Поток данных: «операция: состав данных» |
+endlegend
+@enduml

@@ -1,0 +1,66 @@
+@startuml
+!theme plain
+hide stereotype
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam nodesep 40
+skinparam ranksep 55
+left to right direction
+
+skinparam rectangle<<boundary>> {
+  BackgroundColor Transparent
+  BorderColor #888888
+  BorderStyle dashed
+}
+skinparam rectangle<<process>> {
+  RoundCorner 20
+  BackgroundColor #E3F0FC
+  BorderColor #2368A8
+}
+skinparam database<<datastore>> {
+  BackgroundColor #FFF5D6
+  BorderColor #9A7B00
+  FontColor #472F00
+}
+skinparam arrowColor #333333
+
+title DFD P4 «Приём оплаты за медицинские услуги» — AS-IS
+
+actor "Пациент" as Patient
+rectangle "МЕДИКАМЕНТЕ · ЛВС офиса\nFileServer (Windows Server 2022)" as Zone <<boundary>> {
+  actor "Кассир" as Cashier
+  actor "Бухгалтер" as Bookkeeper
+  rectangle "P4.1\nПриём оплаты,\nрасчёт с пациентом" as P41 <<process>>
+  rectangle "P4.2\nУчёт платежей\nв Excel (двойной учёт)" as P42 <<process>>
+  rectangle "P4.3\nПроцессинг платежей,\nучёт выручки" as P43 <<process>>
+  database "D5. Excel-учёт платежей\n(папка FileServer)" as D5 <<datastore>>
+  database "D6. 1С:Бухгалтерия предприятия\n(файловый режим)" as D6 <<datastore>>
+  rectangle "ККМ\n(контрольно-кассовая машина)" as KKM <<process>>
+  database "D2. Список пациентов\n(Excel: Patients)" as D2 <<datastore>>
+}
+
+Patient --> P41 : оплата услуги\n(наличные / карта)
+P41 --> KKM : фискальный чек\n(сумма, услуга)
+KKM --> P41 : чек, отчёт о\nпринятии денежных средств
+P41 --> D5 : запись: ФИО пациента,\nуслуга, сумма, дата, чек
+P41 --> D2 : поиск пациента для оплаты\n(ФИО, телефон)
+P42 --> D5 : ведение платежей\n(выгрузка/ввод)
+P42 --> D6 : ручной перенос данных\nо платежах
+Cashier --> P41
+Bookkeeper --> P43
+P43 --> D6 : [OLE / TCP-IP] проведение\nплатежей: сумма, дата, услуга
+D6 --> P43 : сверка, отчёты
+KKM --> D6 : [OLE / TCP-IP] информация\nо принятии денежных средств
+P43 --> Patient : чек об оплате
+
+legend bottom
+  |= Обозначение |
+  | Голубой скруглённый блок | Процесс обработки данных |
+  | Жёлтый цилиндр | Хранилище данных |
+  | Фигура-человек | Внешняя сущность |
+  | Пунктирная рамка | Граница доверия (ЛВС офиса) |
+  | Стрелка с подписью | Поток данных: «операция: состав данных» |
+endlegend
+@enduml
