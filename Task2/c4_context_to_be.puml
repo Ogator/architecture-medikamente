@@ -1,0 +1,66 @@
+@startuml
+!include <C4/C4_Context>
+
+title C4 Context — «Медикаменте»: целевая архитектура (To-Be), Privacy by Design
+
+LAYOUT_WITH_LEGEND()
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+
+Person(patient, "Пациент", "Запись, личный кабинет, только свои данные")
+Person(reception, "Сотрудник ресепшена", "Записи, регистрация, договоры")
+Person(doctor, "Медицинский специалист", "Приём, ведение медкарты")
+Person(cashier, "Кассир", "Приём оплаты")
+Person(analyst, "Бизнес-аналитик", "BI-отчёты и ML только по обезличенным данным")
+Person(cto, "Технический директор / ИБ", "Политики доступа, аудит, алерты")
+
+System_Ext(lab, "Лаборатория анализов", "Обмен по API-контракту (mTLS)")
+System_Ext(notify, "Провайдер уведомлений", "SMS / push / голосовой робот")
+System_Ext(erp, "1С:Бухгалтерия и Торговля/Склад", "Бухучёт и ТМЦ, защищённый канал")
+System_Ext(kkm, "ККМ / ОФД", "Фискализация платежей")
+System_Ext(gov, "Госорганы (ФНС, СФР, РКН)", "Отчётность и уведомления по ГОСТ TLS/ЭЦП")
+
+System_Boundary(med, "Медикаменте — целевая платформа (защищённый контур)") {
+  System(portal, "Портал пациента (веб/мобильное приложение)", "Запись, ЛК, просмотр только своих данных")
+  System(reception_ui, "Портал ресепшена и рабочее место врача", "Журнал записей, регистрация, EMR")
+  System(crm, "CRM пациентов", "Картотека, договоры, история взаимодействий")
+  System(emr, "Медицинское ядро (EMR)", "Медкарты, назначения, реестр анализов")
+  System(pay, "Платёжный шлюз", "Токенизация, фискализация, сверка")
+  System(api, "API Gateway и слой интеграций", "Контракты с x-data-class, mTLS, минимум полей")
+
+  System(iam, "IAM / Keycloak [новый]", "SSO/OIDC, MFA, RBAC+ABAC по доменам данных")
+  System(consent, "Consent Registry [новый]", "Согласия, отзыв, ретенция, автоудаление")
+  System(kms, "KMS / Vault [новый]", "Ключи шифрования по классам, секреты")
+  System(catalog, "Data Catalog и теги [новый]", "Классы данных, владельцы, Data Lineage")
+  System(sec, "SIEM + DLP [новый]", "Аудит доступа, алерты, контроль выгрузок")
+  System(an, "Аналитический слой [новый]", "Data Lake/DWH: raw → classified → anonymized; Data Classifier, маскирование; BI/ML только по обезличенным данным")
+}
+
+Rel(patient, portal, "Запись, просмотр своих данных", "HTTPS/TLS 1.3")
+Rel(reception, reception_ui, "Ведение записей, регистрация", "MFA")
+Rel(doctor, reception_ui, "Приём, медкарта", "MFA, ABAC")
+Rel(cashier, pay, "Приём оплаты", "TLS")
+Rel(analyst, an, "BI-отчёты, ML (только агрегаты)", "RBAC/ABAC")
+Rel(cto, sec, "Аудит, алерты, политики", "MFA")
+
+Rel(portal, api, "запросы ЛК")
+Rel(reception_ui, api, "операции с данными")
+Rel(api, iam, "проверка прав (RBAC/ABAC)")
+Rel(api, consent, "проверка согласия и цели")
+Rel(api, crm, "данные пациентов")
+Rel(api, emr, "медкарты")
+Rel(api, pay, "платежи")
+Rel(api, lab, "API: направления и результаты", "HTTPS/mTLS")
+Rel(api, notify, "уведомления с минимумом ПДн", "HTTPS")
+Rel(pay, kkm, "фискальные чеки", "TCP/TLS")
+Rel(api, erp, "бухучёт/ТМЦ", "mTLS")
+Rel(api, gov, "отчётность", "ГОСТ TLS, ЭЦП")
+Rel(api, an, "загрузка через Data Classifier", "TLS")
+Rel(api, catalog, "регистрация схем и тегов")
+Rel(an, catalog, "классы и lineage")
+Rel(an, kms, "ключи шифрования")
+Rel(an, sec, "события и аудит")
+Rel(iam, sec, "события аутентификации")
+Rel(erp, sec, "журнал доступа")
+
+@enduml
