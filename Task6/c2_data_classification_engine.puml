@@ -1,0 +1,60 @@
+' C4 Container (уровень C2) — движок классификации данных перед загрузкой в аналитическое хранилище
+' Задание 6. Privacy by Design: Data Classification & Privacy-Aware Ingestion Engine
+' Открывает: движок (сервисы/контейнеры), потоки, хранилища, внешние системы
+@startuml
+!include <C4/C4_Container>
+
+title C2 — Движок классификации данных перед загрузкой в хранилище (Privacy by Design)
+
+Person(analyst, "Бизнес-аналитик", "Настраивает правила классификации и очередь обезличивания, смотрит отчёты")
+
+System_Boundary(sources, "Источники данных (существующая ИС)") {
+  System_Ext(p838, "P8.1 Загрузка данных\n(Excel, 1С, CRM, EMR, лаборатория)", "Пакетная выгрузка / файлы")
+}
+
+System_Boundary(engine, "Data Classification Engine — новый контейнер C4 C2") {
+  Container(batch, "Batch Ingestion API", "REST / gRPC / S3-events", "Принимает батчи и потоковые сообщения; проверяет контракт, кладёт в staging")
+  Container(profiler, "Schema Profiler & Schema Registry", "Avro/Protobuf + schema registry", "Определяет структуру без разметки, версионирование схем, дрейф-детект")
+  Container(mlclass, "ML Classifier", "NLP-модель (LLM/таксономия)", "Распознаёт классы PII.HEALTH/IDENT/PAYMENT/…, теги, confidence")
+  Container(rule, "Rule & Policy Engine", "DSL (Rego/YAML), теги, Data Catalog", "Применяет политики по классам, lineage, решает: raw/classified/anonymized")
+  Container(masker, "Anonymization Worker", "k-anonymity, псевдонимизация, DLP-маскирование", "Обезличивает/псевдонимизирует перед слоем anonymized, пишет ключи в KMS")
+  Container(orchestr, "Pipeline Orchestrator", "Kubernetes/DAG, retries, backpressure", "Управляет конвейером, очередью, масштабированием, SLA")
+  Container(monitor, "Quality & Metrics Service", "Prometheus/Victoria Metrics + логи", "Считает метрики классификации, дрейф, алерты")
+}
+
+System_Boundary(data, "Аналитическое хранилище") {
+  ContainerDb(staging, "Staging Zone", "S3/MinIO (raw)", "Сырые немаркированные батчи")
+  ContainerDb(lake, "Data Lake / DWH D11", "ClickHouse/Hive", "raw → classified → anonymized / restricted")
+  ContainerDb(mart, "Витрины D12", "ClickHouse", "Агрегаты, обезличенные данные для BI/ML")
+}
+
+System_Boundary(security, "Privacy-контур (существующие сервисы)") {
+  System_Ext(catalog, "Data Catalog", "Термины, теги PII, lineage")
+  System_Ext(kms, "KMS / Vault", "Ключи шифрования")
+  System_Ext(siem, "SIEM + DLP", "Аудит и алерты")
+  System_Ext(iamb, "IAM / Keycloak", "RBAC/ABAC, MFA")
+}
+
+Rel(p838, batch, "Отправляет пакетные выгрузки/события", "HTTPS/TLS 1.3, mTLS")
+Rel(analyst, rule, "Настраивает правила и политики")
+Rel(batch, staging, "Записывает сырые данные", "S3 SSE-KMS")
+Rel(orchestr, batch, "Оркестрирует загрузку", "pull/queue")
+Rel(orchestr, profiler, "Запускает профилирование схемы")
+Rel(orchestr, mlclass, "Запускает классификацию")
+Rel(orchestr, rule, "Применяет политики")
+Rel(orchestr, masker, "Запускает обезличивание")
+Rel(batch, profiler, "Передаёт батч на профилирование")
+Rel(profiler, rule, "Возвращает версию схемы и дрейф")
+Rel(mlclass, rule, "Возвращает классы и confidence")
+Rel(rule, catalog, "Читает/обновляет теги и lineage")
+Rel(rule, lake, "Пишет в слои raw → classified → anonymized/restricted", "по классу")
+Rel(masker, lake, "Записывает обезличенный слой")
+Rel(masker, kms, "Запрашивает/создаёт ключи")
+Rel(lake, mart, "Передаёт только anonymized для витрин")
+Rel(monitor, orchestr, "Собирает метрики, управляет backpressure")
+Rel(orchestr, monitor, "Отправляет метрики и статусы")
+Rel(rule, siem, "Отправляет события аудита и алерты")
+Rel(siem, analyst, "Алерты о нетипичной классификации")
+Rel(iamb, batch, "Аутентификация и ABAC-политики")
+Rel(batch, monitor, "Метрики latency и volume")
+@enduml
