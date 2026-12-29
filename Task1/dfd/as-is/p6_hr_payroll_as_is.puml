@@ -1,0 +1,62 @@
+@startuml
+!theme plain
+hide stereotype
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam nodesep 40
+skinparam ranksep 55
+left to right direction
+
+skinparam rectangle<<boundary>> {
+  BackgroundColor Transparent
+  BorderColor #888888
+  BorderStyle dashed
+}
+skinparam rectangle<<process>> {
+  RoundCorner 20
+  BackgroundColor #E3F0FC
+  BorderColor #2368A8
+}
+skinparam database<<datastore>> {
+  BackgroundColor #FFF5D6
+  BorderColor #9A7B00
+  FontColor #472F00
+}
+skinparam arrowColor #333333
+
+title DFD P6 «Кадровый учёт и начисление заработной платы» — AS-IS
+
+actor "Сотрудник\n(медик / АХО)" as Employee
+rectangle "МЕДИКАМЕНТЕ · ЛВС офиса\nFileServer (Windows Server 2022)" as Zone <<boundary>> {
+  actor "Бухгалтер" as Bookkeeper
+  rectangle "P6.1\nПриём кадровых документов\n(трудовой договор, паспорт,\nИНН, СНИЛС)" as P61 <<process>>
+  rectangle "P6.2\nВедение кадрового учёта" as P62 <<process>>
+  rectangle "P6.3\nРасчёт и начисление\nзарплаты, НДФЛ" as P63 <<process>>
+  rectangle "P6.4\nПодготовка отчётности\nв налоговые органы" as P64 <<process>>
+  database "D6. 1С:Бухгалтерия предприятия\n(файловый режим, файлы на FileServer)" as D6 <<datastore>>
+  database "D9. Кадровые документы\n(JPG/PDF на FileServer)" as D9 <<datastore>>
+}
+rectangle "Налоговые органы\n(ФНС, СФР)" as Tax <<process>>
+rectangle "Банк (зарплатный проект)" as Bank <<process>>
+
+Employee --> P61 : паспорт, ИНН, СНИЛС,\nбанковские реквизиты,\nзаявление
+Bookkeeper --> P61 : оформление документов
+P61 --> D9 : сканы и файлы\nкадровых документов
+P61 --> P62 : сведения о сотруднике
+P62 --> D6 : запись: ФИО, паспортные данные,\nИНН, СНИЛС, должность, оклад\n[файловый режим 1С]
+P63 --> D6 : расчёт зарплаты, НДФЛ,\nстраховых взносов
+P63 --> Bank : платёжные поручения\n(ФИО, счёт, сумма)
+P64 --> Tax : отчётность: ПДн сотрудников,\nдоходы, удержания
+D9 --> P62 : чтение кадровых документов
+
+legend bottom
+  |= Обозначение |
+  | Голубой скруглённый блок | Процесс обработки данных |
+  | Жёлтый цилиндр | Хранилище данных |
+  | Фигура-человек | Внешняя сущность |
+  | Пунктирная рамка | Граница доверия (ЛВС офиса) |
+  | Стрелка с подписью | Поток данных: «операция: состав данных» |
+endlegend
+@enduml

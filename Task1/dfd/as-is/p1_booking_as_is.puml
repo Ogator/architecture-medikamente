@@ -1,0 +1,60 @@
+@startuml
+!theme plain
+hide stereotype
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam nodesep 40
+skinparam ranksep 55
+left to right direction
+
+skinparam rectangle<<boundary>> {
+  BackgroundColor Transparent
+  BorderColor #888888
+  BorderStyle dashed
+}
+skinparam rectangle<<process>> {
+  RoundCorner 20
+  BackgroundColor #E3F0FC
+  BorderColor #2368A8
+}
+skinparam database<<datastore>> {
+  BackgroundColor #FFF5D6
+  BorderColor #9A7B00
+  FontColor #472F00
+}
+skinparam arrowColor #333333
+
+title DFD P1 «Запись пациента к специалисту» — AS-IS
+
+actor "Пациент" as Patient
+rectangle "МЕДИКАМЕНТЕ · ЛВС офиса\nFileServer (Windows Server 2022)" as Zone <<boundary>> {
+  actor "Сотрудник\nресепшена" as Reception
+  actor "Специалист-медик" as Doctor
+  rectangle "P1.1\nПриём обращения,\nприём заявки на запись" as P11 <<process>>
+  rectangle "P1.2\nВедение журнала\nзаписей" as P12 <<process>>
+  rectangle "P1.3\nПросмотр и корректировка\nсвоего расписания" as P13 <<process>>
+  database "D1. Журнал записей к специалисту\n(Excel: Journal-Doctor-FIO)" as D1 <<datastore>>
+  database "D2. Список пациентов\n(Excel: Patients)" as D2 <<datastore>>
+}
+
+Patient --> P11 : заявка: ФИО, дата рождения,\nтелефон, email, услуга,\nжелаемый специалист
+Reception --> P11 : приём заявки, ввод данных
+P11 --> D2 : поиск: ФИО, дата рождения,\nтелефон
+D2 --> P11 : карточка пациента
+P11 --> P12 : подтверждённая заявка
+P12 --> D1 : запись/чтение: ФИО, дата,\nвремя, услуга, специалист,\nстатус записи
+D1 --> P13 : чтение: расписание,\nФИО пациентов, услуга
+P13 --> D1 : корректировка: перенос,\nстатус, пометки
+Doctor --> P13 : просмотр/правка\nсвоего журнала
+
+legend bottom
+  |= Обозначение |
+  | Голубой скруглённый блок | Процесс обработки данных |
+  | Жёлтый цилиндр | Хранилище данных |
+  | Фигура-человек | Внешняя сущность |
+  | Пунктирная рамка | Граница доверия (ЛВС офиса) |
+  | Стрелка с подписью | Поток данных: «операция: состав данных» |
+endlegend
+@enduml

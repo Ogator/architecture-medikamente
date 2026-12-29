@@ -1,0 +1,90 @@
+@startuml
+!theme plain
+hide stereotype
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam nodesep 40
+skinparam ranksep 55
+left to right direction
+
+skinparam rectangle<<boundary>> {
+  BackgroundColor Transparent
+  BorderColor #888888
+  BorderStyle dashed
+}
+skinparam rectangle<<process>> {
+  RoundCorner 20
+  BackgroundColor #E3F0FC
+  BorderColor #2368A8
+}
+skinparam database<<datastore>> {
+  BackgroundColor #FFF5D6
+  BorderColor #9A7B00
+  FontColor #472F00
+}
+skinparam rectangle<<control>> {
+  BackgroundColor #EAF6EA
+  BorderColor #2E7D32
+  BorderStyle dotted
+  RoundCorner 10
+  FontColor #1B4D1E
+}
+skinparam arrowColor #333333
+
+title DFD P8 «Подготовка аналитики и отчётности (BI/ML/AI)» — TO-BE
+
+actor "Бизнес-аналитик" as Analyst
+actor "Технический директор" as CTO
+rectangle "МЕДИКАМЕНТЕ · защищённый контур" as Zone <<boundary>> {
+  rectangle "P8.1\nЗагрузка и классификация\nданных (Data Classifier)" as P81 <<process>>
+  rectangle "P8.2\nОбезличивание / псевдонимизация\n(Data Masking, k-anonymity)" as P82 <<process>>
+  rectangle "P8.3\nПостроение BI-отчётов\nи ML-моделей" as P83 <<process>>
+  database "D11. Data Lake / DWH\n(слои raw → classified →\nanonymized / restricted)" as D11 <<datastore>>
+  database "D12. Витрины для аналитики\n(агрегаты, обезличенные данные)" as D12 <<datastore>>
+  database "D4. EMR / медкарта" as D4 <<datastore>>
+  database "D2. Картотека пациентов / CRM" as D2 <<datastore>>
+  database "D5. Хранилище платежей" as D5 <<datastore>>
+  database "D7. Реестр анализов" as D7 <<datastore>>
+  database "D6. 1С:Бухгалтерия предприятия" as D6 <<datastore>>
+  database "D10. 1С:Торговля и склад" as D10 <<datastore>>
+  rectangle "Data Catalog\nтеги PII, lineage" as Catalog <<control>>
+  rectangle "IAM / Keycloak\nRBAC + ABAC (по домену данных)" as IAM <<control>>
+  rectangle "Vault / KMS" as KMS <<control>>
+  rectangle "SIEM\nаудит доступа, алерты" as SIEM <<control>>
+  rectangle "DB / Data Masking\nдинамическое маскирование" as Masking <<control>>
+  rectangle "Теги и DLP-контроль\nвыгрузок" as DLP <<control>>
+}
+
+D2 --> P81 : [TLS] загрузка: ФИО, контакты,\nздоровье [PII]
+D4 --> P81 : [TLS] загрузка: медкарта\n[PII.HEALTH]
+D5 --> P81 : [TLS] платежи [PII.PAYMENT]
+D7 --> P81 : [TLS] анализы [PII.HEALTH]
+D6 --> P81 : [контролируемый экспорт]\nфинансовые данные
+D10 --> P81 : [контролируемый экспорт]\nТМЦ
+P81 --> D11 : запись в слой raw\nс тегами классификации [lineage]
+P81 --> P82 : классифицированные данные
+P82 --> D11 : слой anonymized:\nпсевдонимы, обезличивание
+D11 --> P83 : только слой anonymized\n(без прямых идентификаторов)
+P83 --> D12 : формирование витрин:\nагрегаты, обезличенные данные
+D12 --> P83 : чтение витрин для BI/ML\n(только агрегаты)
+P83 --> Analyst : [RBAC, ABAC] дашборды\nбез персональных данных
+P83 --> CTO : [RBAC] отчёты\nс агрегированными метриками
+Analyst --> P83 : [MFA, OAuth2/OIDC]
+P83 ..> SIEM : события доступа
+D11 ..> SIEM : журнал запросов
+P82 ..> Masking : правила маскирования\nпо тегам
+P81 ..> Catalog : регистрация схем\nи тегов
+KMS ..> D11 : ключи
+
+legend bottom
+  |= Обозначение |
+  | Голубой скруглённый блок | Процесс обработки данных |
+  | Жёлтый цилиндр | Хранилище данных |
+  | Фигура-человек | Внешняя сущность |
+  | Зелёный пунктирный блок | Средство защиты / контроля |
+  | Пунктирная рамка | Граница доверия |
+  | Стрелка с подписью | Поток данных: «[мера защиты] операция: состав данных» |
+endlegend
+@enduml
